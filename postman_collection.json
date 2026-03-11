@@ -1,0 +1,1039 @@
+{
+  "info": {
+    "name": "Spreadsheet Engine Required Tests",
+    "description": "Covers assignment verification scenarios for health, values, formulas, dependencies, errors, and cycles.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080"
+    },
+    {
+      "key": "sheet",
+      "value": "test_sheet"
+    }
+  ],
+  "item": [
+    {
+      "name": "01 Health Check",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/health",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "health"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status 200', function () { pm.response.to.have.status(200); });",
+              "pm.test('Body healthy', function () {",
+              "  var jsonData = pm.response.json();",
+              "  pm.expect(jsonData.status).to.eql('healthy');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "02 Set A1 = 123",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"value\": 123\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/sheets/{{sheet}}/cells/A1",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "sheets",
+            "{{sheet}}",
+            "cells",
+            "A1"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status 200', function () { pm.response.to.have.status(200); });",
+              "pm.test('Value is 123', function () {",
+              "  var jsonData = pm.response.json();",
+              "  pm.expect(jsonData.value).to.eql(123);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "03 Get A1",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/sheets/{{sheet}}/cells/A1",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "sheets",
+            "{{sheet}}",
+            "cells",
+            "A1"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status 200', function () { pm.response.to.have.status(200); });",
+              "pm.test('Get value 123', function () {",
+              "  pm.expect(pm.response.json().value).to.eql(123);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "04 Set B1 formula = (10 + 5) * 2",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"value\": \"=(10 + 5) * 2\"\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/sheets/{{sheet}}/cells/B1",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "sheets",
+            "{{sheet}}",
+            "cells",
+            "B1"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Formula result 30', function () {",
+              "  pm.expect(pm.response.json().value).to.eql(30);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "05 Set A10=10, B10=20, C10 = A10+B10",
+      "item": [
+        {
+          "name": "Set A10",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"value\": 10\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/sheets/{{sheet}}/cells/A10",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "sheets",
+                "{{sheet}}",
+                "cells",
+                "A10"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Set B10",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"value\": 20\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/sheets/{{sheet}}/cells/B10",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "sheets",
+                "{{sheet}}",
+                "cells",
+                "B10"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Set C10",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"value\": \"=A10+B10\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/sheets/{{sheet}}/cells/C10",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "sheets",
+                "{{sheet}}",
+                "cells",
+                "C10"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get C10",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/sheets/{{sheet}}/cells/C10",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "sheets",
+                "{{sheet}}",
+                "cells",
+                "C10"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('C10 is 30', function () { pm.expect(pm.response.json().value).to.eql(30); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "06 Recalc Check: update A10=15 then C10=35",
+      "item": [
+        {
+          "name": "Update A10",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"value\": 15\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/sheets/{{sheet}}/cells/A10",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "sheets",
+                "{{sheet}}",
+                "cells",
+                "A10"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get C10 After Update",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/sheets/{{sheet}}/cells/C10",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "sheets",
+                "{{sheet}}",
+                "cells",
+                "C10"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('C10 is recalculated to 35', function () { pm.expect(pm.response.json().value).to.eql(35); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "07 Division by Zero",
+      "item": [
+        {
+          "name": "Set A11=10",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"value\": 10\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/sheets/{{sheet}}/cells/A11",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "sheets",
+                "{{sheet}}",
+                "cells",
+                "A11"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Set B11=0",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"value\": 0\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/sheets/{{sheet}}/cells/B11",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "sheets",
+                "{{sheet}}",
+                "cells",
+                "B11"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Set C11 = A11/B11",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"value\": \"=A11/B11\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/sheets/{{sheet}}/cells/C11",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "sheets",
+                "{{sheet}}",
+                "cells",
+                "C11"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get C11",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/sheets/{{sheet}}/cells/C11",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "sheets",
+                "{{sheet}}",
+                "cells",
+                "C11"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('C11 is #DIV/0!', function () { pm.expect(pm.response.json().value).to.eql('#DIV/0!'); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "08 REF Error with Missing Cell",
+      "item": [
+        {
+          "name": "Set A12 = Z99+1",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"value\": \"=Z99+1\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/sheets/{{sheet}}/cells/A12",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "sheets",
+                "{{sheet}}",
+                "cells",
+                "A12"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get A12",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/sheets/{{sheet}}/cells/A12",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "sheets",
+                "{{sheet}}",
+                "cells",
+                "A12"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('A12 is #REF!', function () { pm.expect(pm.response.json().value).to.eql('#REF!'); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "09 Direct Cycle A13<->B13",
+      "item": [
+        {
+          "name": "Set A13 = B13",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"value\": \"=B13\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/sheets/{{sheet}}/cells/A13",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "sheets",
+                "{{sheet}}",
+                "cells",
+                "A13"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Set B13 = A13",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"value\": \"=A13\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/sheets/{{sheet}}/cells/B13",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "sheets",
+                "{{sheet}}",
+                "cells",
+                "B13"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get A13",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/sheets/{{sheet}}/cells/A13",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "sheets",
+                "{{sheet}}",
+                "cells",
+                "A13"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('A13 is #CYCLE!', function () { pm.expect(pm.response.json().value).to.eql('#CYCLE!'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get B13",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/sheets/{{sheet}}/cells/B13",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "sheets",
+                "{{sheet}}",
+                "cells",
+                "B13"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('B13 is #CYCLE!', function () { pm.expect(pm.response.json().value).to.eql('#CYCLE!'); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "10 Transitive Cycle C14->D14->E14->C14",
+      "item": [
+        {
+          "name": "Set C14 = D14",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"value\": \"=D14\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/sheets/{{sheet}}/cells/C14",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "sheets",
+                "{{sheet}}",
+                "cells",
+                "C14"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Set D14 = E14",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"value\": \"=E14\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/sheets/{{sheet}}/cells/D14",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "sheets",
+                "{{sheet}}",
+                "cells",
+                "D14"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Set E14 = C14",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"value\": \"=C14\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/sheets/{{sheet}}/cells/E14",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "sheets",
+                "{{sheet}}",
+                "cells",
+                "E14"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get C14",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/sheets/{{sheet}}/cells/C14",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "sheets",
+                "{{sheet}}",
+                "cells",
+                "C14"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('C14 is #CYCLE!', function () { pm.expect(pm.response.json().value).to.eql('#CYCLE!'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get D14",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/sheets/{{sheet}}/cells/D14",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "sheets",
+                "{{sheet}}",
+                "cells",
+                "D14"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('D14 is #CYCLE!', function () { pm.expect(pm.response.json().value).to.eql('#CYCLE!'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get E14",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/sheets/{{sheet}}/cells/E14",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "sheets",
+                "{{sheet}}",
+                "cells",
+                "E14"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('E14 is #CYCLE!', function () { pm.expect(pm.response.json().value).to.eql('#CYCLE!'); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "11 Error Propagation",
+      "item": [
+        {
+          "name": "Set A15=10",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"value\": 10\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/sheets/{{sheet}}/cells/A15",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "sheets",
+                "{{sheet}}",
+                "cells",
+                "A15"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Set B15=0",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"value\": 0\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/sheets/{{sheet}}/cells/B15",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "sheets",
+                "{{sheet}}",
+                "cells",
+                "B15"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Set C15 = A15/B15",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"value\": \"=A15/B15\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/sheets/{{sheet}}/cells/C15",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "sheets",
+                "{{sheet}}",
+                "cells",
+                "C15"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Set D15 = C15*2",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"value\": \"=C15*2\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/sheets/{{sheet}}/cells/D15",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "sheets",
+                "{{sheet}}",
+                "cells",
+                "D15"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get D15",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/sheets/{{sheet}}/cells/D15",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "sheets",
+                "{{sheet}}",
+                "cells",
+                "D15"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('D15 propagates #DIV/0!', function () { pm.expect(pm.response.json().value).to.eql('#DIV/0!'); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "12 Unknown Cell Returns 404",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/sheets/unknown_sheet/cells/A999",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "sheets",
+            "unknown_sheet",
+            "cells",
+            "A999"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status 404', function () { pm.response.to.have.status(404); });"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
