@@ -54,7 +54,10 @@ class SpreadsheetSheet:
                 ast, deps = parse_formula(expression)
                 cell = Cell(raw_input=value, is_formula=True, ast=ast, dependencies=deps)
             except FormulaParseError:
-                cell = Cell(raw_input=value, is_formula=False, computed_value=REF_ERROR)
+                # Treat unparseable formula as a formula with no AST so that
+                # _recalculate_all evaluates it (via _evaluate_ast(None) → REF_ERROR)
+                # instead of overwriting computed_value with the raw formula string.
+                cell = Cell(raw_input=value, is_formula=True, ast=None, dependencies=set())
         else:
             cell = Cell(raw_input=value, is_formula=False, computed_value=value)
 

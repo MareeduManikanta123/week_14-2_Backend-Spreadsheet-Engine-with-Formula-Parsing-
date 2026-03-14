@@ -98,3 +98,81 @@ def test_error_propagation(client: TestClient) -> None:
 def test_get_unknown_cell_returns_404(client: TestClient) -> None:
     response = client.get("/api/sheets/unknown/cells/A1")
     assert response.status_code == 404
+
+
+# ---------- additional edge-case tests ----------
+
+def test_invalid_cell_id_returns_400(client: TestClient) -> None:
+    """Cell IDs that don't match the COL+ROW pattern must be rejected with 400."""
+    response = client.put("/api/sheets/test_sheet/cells/invalid", json={"value": 1})
+    assert response.status_code == 400
+
+
+def test_float_value_round_trip(client: TestClient) -> None:
+    client.put("/api/sheets/test_sheet/cells/A1", json={"value": 3.14})
+    response = client.get("/api/sheets/test_sheet/cells/A1")
+    assert response.status_code == 200
+    assert response.json() == {"value": 3.14}
+
+
+def test_formula_float_result(client: TestClient) -> None:
+    client.put("/api/sheets/test_sheet/cells/A1", json={"value": 1})
+    client.put("/api/sheets/test_sheet/cells/B1", json={"value": 2})
+    client.put("/api/sheets/test_sheet/cells/C1", json={"value": "=A1/B1"})
+    response = client.get("/api/sheets/test_sheet/cells/C1")
+    assert response.status_code == 200
+    assert response.json() == {"value": 0.5}
+
+
+def test_invalid_formula_returns_ref_error(client: TestClient) -> None:
+    """Formulas that fail to parse must return #REF!, not the raw formula string."""
+    client.put("/api/sheets/test_sheet/cells/A1", json={"value": "=@@@"})
+    response = client.get("/api/sheets/test_sheet/cells/A1")
+    assert response.status_code == 200
+    assert response.json() == {"value": "#REF!"}
+
+
+def test_fix_cycle_via_api(client: TestClient) -> None:
+    """Overwriting one cell in a cycle with a plain value resolves the cycle."""
+    client.put("/api/sheets/test_sheet/cells/A1", json={"value": "=B1"})
+    client.put("/api/sheets/test_sheet/cells/B1", json={"value": "=A1"})
+    assert client.get("/api/sheets/test_sheet/cells/A1").json() == {"value": "#CYCLE!"}
+
+    client.put("/api/sheets/test_sheet/cells/B1", json={"value": 7})
+    assert client.get("/api/sheets/test_sheet/cells/B1").json() == {"value": 7}
+    assert client.get("/api/sheets/test_sheet/cells/A1").json() == {"value": 7}
+
+
+def test_multiple_sheets_are_independent(client: TestClient) -> None:
+    client.put("/api/sheets/sheet1/cells/A1", json={"value": 100})
+    client.put("/api/sheets/sheet2/cells/A1", json={"value": 200})
+    assert client.get("/api/sheets/sheet1/cells/A1").json() == {"value": 100}
+    assert client.get("/api/sheets/sheet2/cells/A1").json() == {"value": 200}
+
+
+def test_formula_overwrite_with_plain_value(client: TestClient) -> None:
+    """Replacing a formula cell with a literal must stop tracking old dependencies."""
+    client.put("/api/sheets/test_sheet/cells/A1", json={"value": 5})
+    client.put("/api/sheets/test_sheet/cells/B1", json={"value": "=A1*10"})
+    assert client.get("/api/sheets/test_sheet/cells/B1").json() == {"value": 50}
+
+    client.put("/api/sheets/test_sheet/cells/B1", json={"value": 99})
+    client.put("/api/sheets/test_sheet/cells/A1", json={"value": 100})
+    assert client.get("/api/sheets/test_sheet/cells/B1").json() == {"value": 99}
+
+
+def test_deep_chain_recalculation_via_api(client: TestClient) -> None:
+    client.put("/api/sheets/s/cells/A1", json={"value": 1})
+    client.put("/api/sheets/s/cells/B1", json={"value": "=A1+1"})
+    client.put("/api/sheets/s/cells/C1", json={"value": "=B1+1"})
+    client.put("/api/sheets/s/cells/D1", json={"value": "=C1+1"})
+    assert client.get("/api/sheets/s/cells/D1").json() == {"value": 4}
+
+    client.put("/api/sheets/s/cells/A1", json={"value": 10})
+    assert client.get("/api/sheets/s/cells/D1").json() == {"value": 13}
+
+
+def test_unset_cell_in_existing_sheet_returns_404(client: TestClient) -> None:
+    client.put("/api/sheets/test_sheet/cells/A1", json={"value": 1})
+    response = client.get("/api/sheets/test_sheet/cells/Z99")
+    assert response.status_code == 404

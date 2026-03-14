@@ -89,3 +89,110 @@ def test_number_normalization_returns_int_for_whole_results() -> None:
     result = sheet._evaluate_ast(NumberNode(10.0))
     assert result == 10
     assert isinstance(result, int)
+
+
+# ---------- additional edge-case tests ----------
+
+def test_invalid_formula_parse_produces_ref_error() -> None:
+    """Cells whose formula cannot be parsed must yield #REF!, not the raw string."""
+    sheet = SpreadsheetSheet()
+    sheet.set_cell("A1", "=@@@")
+    assert sheet.get_cell("A1") == REF_ERROR
+
+
+def test_invalid_formula_stays_ref_error_after_neighbour_changes() -> None:
+    """#REF! from a bad parse must persist even when other cells are updated."""
+    sheet = SpreadsheetSheet()
+    sheet.set_cell("A1", "=@@@")
+    sheet.set_cell("B1", 5)          # triggers _recalculate_all again
+    assert sheet.get_cell("A1") == REF_ERROR
+
+
+def test_float_arithmetic_produces_float() -> None:
+    sheet = SpreadsheetSheet()
+    sheet.set_cell("A1", 1)
+    sheet.set_cell("B1", 2)
+    sheet.set_cell("C1", "=A1/B1")
+    assert sheet.get_cell("C1") == 0.5
+    assert isinstance(sheet.get_cell("C1"), float)
+
+
+def test_integer_result_normalised_to_int() -> None:
+    sheet = SpreadsheetSheet()
+    sheet.set_cell("A1", 6)
+    sheet.set_cell("B1", 3)
+    sheet.set_cell("C1", "=A1/B1")
+    result = sheet.get_cell("C1")
+    assert result == 2
+    assert isinstance(result, int)
+
+
+def test_fix_cycle_by_overwriting_one_cell() -> None:
+    """Replacing one cell in a cycle with a plain value must resolve the cycle."""
+    sheet = SpreadsheetSheet()
+    sheet.set_cell("A1", "=B1")
+    sheet.set_cell("B1", "=A1")
+    assert sheet.get_cell("A1") == CYCLE_ERROR
+    assert sheet.get_cell("B1") == CYCLE_ERROR
+
+    sheet.set_cell("B1", 42)          # break the cycle
+    assert sheet.get_cell("B1") == 42
+    assert sheet.get_cell("A1") == 42
+
+
+def test_overwrite_formula_with_plain_value() -> None:
+    sheet = SpreadsheetSheet()
+    sheet.set_cell("A1", 10)
+    sheet.set_cell("B1", "=A1*2")
+    assert sheet.get_cell("B1") == 20
+
+    sheet.set_cell("B1", 99)          # replace formula with literal
+    assert sheet.get_cell("B1") == 99
+
+    sheet.set_cell("A1", 50)          # B1 must no longer depend on A1
+    assert sheet.get_cell("B1") == 99
+
+
+def test_multiple_sheets_are_independent() -> None:
+    from app.engine import SpreadsheetEngine
+    engine = SpreadsheetEngine()
+    engine.set_cell("sheet1", "A1", 1)
+    engine.set_cell("sheet2", "A1", 2)
+    assert engine.get_cell("sheet1", "A1") == 1
+    assert engine.get_cell("sheet2", "A1") == 2
+
+
+def test_deep_dependency_chain_recalculates_fully() -> None:
+    """A chain A→B→C→D→E must all recompute when A changes."""
+    sheet = SpreadsheetSheet()
+    sheet.set_cell("A1", 1)
+    sheet.set_cell("B1", "=A1+1")
+    sheet.set_cell("C1", "=B1+1")
+    sheet.set_cell("D1", "=C1+1")
+    sheet.set_cell("E1", "=D1+1")
+    assert sheet.get_cell("E1") == 5
+
+    sheet.set_cell("A1", 10)
+    assert sheet.get_cell("B1") == 11
+    assert sheet.get_cell("C1") == 12
+    assert sheet.get_cell("D1") == 13
+    assert sheet.get_cell("E1") == 14
+
+
+def test_unset_cell_raises_key_error() -> None:
+    sheet = SpreadsheetSheet()
+    try:
+        sheet.get_cell("Z99")
+        assert False, "Expected KeyError"
+    except KeyError:
+        assert True
+
+
+def test_invalid_cell_id_raises_cell_id_error() -> None:
+    from app.engine import CellIdError
+    sheet = SpreadsheetSheet()
+    try:
+        sheet.set_cell("invalid", 1)
+        assert False, "Expected CellIdError"
+    except CellIdError:
+        assert True
